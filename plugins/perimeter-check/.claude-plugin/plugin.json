@@ -14,5 +14,6 @@
     "docker",
     "secrets",
     "hardening"
-  ]
+  ],
+  "license": "MIT"
 }

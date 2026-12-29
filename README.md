@@ -15,6 +15,7 @@ A compiled engine finds the problems. Claude explains them. You get a report you
 ![engine](https://img.shields.io/badge/engine-Go-00ADD8?style=flat-square&logo=go&logoColor=white)
 ![platform](https://img.shields.io/badge/platform-Linux%20x86--64%20%7C%20ARM64-333?style=flat-square&logo=linux&logoColor=white)
 ![checks](https://img.shields.io/badge/checks-88-ac1028?style=flat-square)
+[![license](https://img.shields.io/badge/license-MIT-2ea043?style=flat-square)](LICENSE)
 
 [Install](#install) · [What it checks](#what-it-checks) · [How it stays honest](#how-it-stays-honest) · [Engine only](#use-the-engine-without-claude)
 
@@ -135,6 +136,10 @@ A clean result means the checks that ran found nothing. It does not mean the pro
 2. Change `TAG` in the skill's `scripts/release.conf` and the download address in `SKILL.md`, and `version` in `plugin.json`.
 3. Run `scripts/build.sh`, which updates `SHA256SUMS`, and commit.
 4. Push a matching tag, such as `v1.0.1`. The workflow does the rest.
+
+## License
+
+[MIT](LICENSE). The engine includes [go-yaml](https://github.com/go-yaml/yaml), under MIT and Apache 2.0; its license is in `src/third_party/yaml`. Outside scanners are downloaded separately and keep their own licenses.
 
 ---
 
