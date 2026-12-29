@@ -1,0 +1,18 @@
+{
+  "name": "perimeter-check",
+  "description": "Top-to-bottom security audits of projects you own: a checksummed engine collects the evidence, Claude reviews it, and you get an interactive report with fixes and sources.",
+  "version": "1.0.0",
+  "author": {
+    "name": "rh1gmus",
+    "url": "https://github.com/rh1gmus"
+  },
+  "homepage": "https://github.com/rh1gmus/perimeter-check",
+  "repository": "https://github.com/rh1gmus/perimeter-check",
+  "keywords": [
+    "security",
+    "audit",
+    "docker",
+    "secrets",
+    "hardening"
+  ]
+}

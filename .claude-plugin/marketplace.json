@@ -1,0 +1,15 @@
+{
+  "name": "perimeter-check",
+  "owner": {
+    "name": "rh1gmus"
+  },
+  "description": "Security audit skill for Claude Code",
+  "plugins": [
+    {
+      "name": "perimeter-check",
+      "source": "./plugins/perimeter-check",
+      "description": "Top-to-bottom security audits of projects you own: a checksummed engine collects the evidence, Claude reviews it, and you get an interactive report with fixes and sources.",
+      "category": "security"
+    }
+  ]
+}

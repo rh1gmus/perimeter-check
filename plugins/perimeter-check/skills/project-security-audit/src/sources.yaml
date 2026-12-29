@@ -1,0 +1,40 @@
+# Citation table. Rules refer to these keys; CWE links are generated from each rule's cwe number.
+# Every entry was checked to exist when the skill was built (references/sources.md says how).
+owasp-secrets: {title: "OWASP Secrets Management Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html"}
+owasp-docker: {title: "OWASP Docker Security Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Docker_Security_Cheat_Sheet.html"}
+owasp-cmdi: {title: "OWASP OS Command Injection Defense Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html"}
+owasp-sqli: {title: "OWASP SQL Injection Prevention Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html"}
+owasp-xss: {title: "OWASP Cross Site Scripting Prevention Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html"}
+owasp-redirect: {title: "OWASP Unvalidated Redirects and Forwards Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.html"}
+owasp-ssrf: {title: "OWASP Server-Side Request Forgery Prevention Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html"}
+owasp-input: {title: "OWASP Input Validation Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html"}
+owasp-deser: {title: "OWASP Deserialization Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html"}
+owasp-password: {title: "OWASP Password Storage Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html"}
+owasp-tls: {title: "OWASP Transport Layer Security Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Security_Cheat_Sheet.html"}
+owasp-headers: {title: "OWASP HTTP Security Response Headers Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html"}
+owasp-session: {title: "OWASP Session Management Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html"}
+owasp-error: {title: "OWASP Error Handling Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Error_Handling_Cheat_Sheet.html"}
+owasp-deps: {title: "OWASP Vulnerable Dependency Management Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Vulnerable_Dependency_Management_Cheat_Sheet.html"}
+owasp-supply: {title: "OWASP Software Supply Chain Security Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/Software_Supply_Chain_Security_Cheat_Sheet.html"}
+owasp-cicd: {title: "OWASP CI/CD Security Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/CI_CD_Security_Cheat_Sheet.html"}
+owasp-promptinj: {title: "OWASP LLM Prompt Injection Prevention Cheat Sheet", url: "https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html"}
+gh-secure-use: {title: "GitHub Docs: Secure use reference for GitHub Actions", url: "https://docs.github.com/en/actions/reference/security/secure-use"}
+gh-remove-data: {title: "GitHub Docs: Removing sensitive data from a repository", url: "https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository"}
+docker-security: {title: "Docker Docs: Docker Engine security", url: "https://docs.docker.com/engine/security/"}
+docker-build: {title: "Docker Docs: Building best practices", url: "https://docs.docker.com/build/building/best-practices/"}
+docker-secrets: {title: "Docker Docs: Build secrets", url: "https://docs.docker.com/build/building/secrets/"}
+docker-compose-secrets: {title: "Docker Docs: Secrets in Compose", url: "https://docs.docker.com/compose/how-tos/use-secrets/"}
+docker-ports: {title: "Docker Docs: Port publishing and mapping", url: "https://docs.docker.com/engine/network/port-publishing/"}
+docker-rootless: {title: "Docker Docs: Rootless mode", url: "https://docs.docker.com/engine/security/rootless/"}
+mdn-hsts: {title: "MDN: Strict-Transport-Security header", url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Strict-Transport-Security"}
+mdn-csp: {title: "MDN: Content Security Policy (CSP)", url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP"}
+mdn-cookie: {title: "MDN: Set-Cookie header", url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie"}
+mdn-cors: {title: "MDN: Cross-Origin Resource Sharing (CORS)", url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS"}
+mdn-xcto: {title: "MDN: X-Content-Type-Options header", url: "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/X-Content-Type-Options"}
+kernel-sysctl: {title: "Linux kernel documentation: /proc/sys/kernel/", url: "https://docs.kernel.org/admin-guide/sysctl/kernel.html"}
+sshd-config: {title: "Linux manual page: sshd_config(5)", url: "https://man7.org/linux/man-pages/man5/sshd_config.5.html"}
+rfc8996: {title: "RFC 8996: Deprecating TLS 1.0 and TLS 1.1", url: "https://www.rfc-editor.org/rfc/rfc8996"}
+claude-permissions: {title: "Claude Code Docs: Configure permissions", url: "https://code.claude.com/docs/en/permissions"}
+claude-modes: {title: "Claude Code Docs: Permission modes", url: "https://code.claude.com/docs/en/permission-modes"}
+trojan-source: {title: "Trojan Source: Invisible Vulnerabilities (Boucher and Anderson)", url: "https://trojansource.codes/"}
+trivy-advisory: {title: "Trivy supply chain advisory GHSA-69fq-xp46-6x23", url: "https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23"}

@@ -1,0 +1,4 @@
+bin/
+dist/
+evidence*.json
+*-security-audit.html

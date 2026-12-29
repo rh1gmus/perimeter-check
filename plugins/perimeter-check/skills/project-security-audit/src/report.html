@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Security audit</title>
+<style>
+:root{--bg:#eef1f5;--panel:#fff;--ink:#15202b;--soft:#51606f;--line:#d3dae2;--code:#f4f6f9;--act:#0a5a86;--act-ink:#fff;--done:#1f7a4d;--done-bg:#e2f3ea;--critical:#ac1028;--high:#b84a00;--medium:#806000;--low:#2f6485;--info:#5a6673;--ai:#5a3f97;--ai-bg:#f1edfa;--warn-bg:#fff4d9;--shade:rgba(15,25,35,.42);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#10161d;--panel:#18212b;--ink:#e6ecf2;--soft:#a3b0bd;--line:#2d3a47;--code:#111920;--act:#6dbbe6;--act-ink:#0b1620;--done:#63cc97;--done-bg:#17352a;--critical:#ff7d8c;--high:#ffa061;--medium:#e3c04f;--low:#83bfe2;--info:#a8b4c0;--ai:#c0a9f5;--ai-bg:#262038;--warn-bg:#3a2f14;--shade:rgba(0,0,0,.6);color-scheme:dark}}
+:root[data-theme=dark]{--bg:#10161d;--panel:#18212b;--ink:#e6ecf2;--soft:#a3b0bd;--line:#2d3a47;--code:#111920;--act:#6dbbe6;--act-ink:#0b1620;--done:#63cc97;--done-bg:#17352a;--critical:#ff7d8c;--high:#ffa061;--medium:#e3c04f;--low:#83bfe2;--info:#a8b4c0;--ai:#c0a9f5;--ai-bg:#262038;--warn-bg:#3a2f14;--shade:rgba(0,0,0,.6);color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+code,pre,.mono{font-family:ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace;font-size:.875em}
+button,select,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--act)}
+:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+h1,h2,h3{line-height:1.25;margin:0;text-wrap:balance}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:28px 0 0}
+h1{font-size:1.75rem}
+.meta{color:var(--soft);margin:6px 0 0;overflow-wrap:anywhere}
+.verdict{font-size:1.125rem;margin:18px 0 0;max-width:70ch}
+nav{display:flex;gap:4px;margin-top:22px;flex-wrap:wrap}
+nav button{border:0;background:none;padding:10px 14px;border-bottom:3px solid transparent;color:var(--soft)}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--act);font-weight:600}
+main.wrap{padding-top:28px;padding-bottom:72px}
+.cols{display:grid;grid-template-columns:270px minmax(0,1fr);gap:32px;align-items:start}
+.guide{position:sticky;top:20px}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin:10px 0 6px}
+.bar i{display:block;height:100%;background:var(--done);width:0;transition:width .25s}
+.guide ol{list-style:none;margin:18px 0;padding:0}
+.guide li{position:relative;padding:0 0 18px 34px}
+.guide li:before{content:"";position:absolute;left:10px;top:22px;bottom:-2px;width:2px;background:var(--line)}
+.guide li:last-child:before{display:none}
+.dot{position:absolute;left:0;top:2px;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);background:var(--bg);display:grid;place-items:center;font-size:12px;font-weight:700}
+.stage-done .dot{background:var(--done);border-color:var(--done);color:var(--panel)}
+.stage-now .dot{border-color:var(--act);color:var(--act)}
+.guide li button{border:0;background:none;padding:0;text-align:left;font-weight:600}
+.guide li button:hover{text-decoration:underline}
+.guide small,.small{font-size:.875rem;color:var(--soft)}
+.guide small{display:block}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:8px 14px}
+.btn:hover{border-color:var(--act)}
+.btn.go{background:var(--act);border-color:var(--act);color:var(--act-ink);font-weight:600}
+.guide .btn{width:100%;margin-bottom:8px}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+.tools input{flex:1 1 220px;min-width:0}
+.tools input,.tools select,textarea,.st{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:8px 10px}
+.stage{margin:0 0 30px;scroll-margin-top:16px}
+.stage>p{margin:4px 0 12px;color:var(--soft);max-width:68ch}
+.rows{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.row{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;border:0;border-top:1px solid var(--line);background:none;text-align:left;padding:13px 16px}
+.row:first-child{border-top:0}
+.row:hover{background:var(--code)}
+.row .t{font-weight:600;overflow-wrap:anywhere}
+.row .s{display:block;font-size:.875rem;color:var(--soft);overflow-wrap:anywhere}
+.row.done .t{text-decoration:line-through;font-weight:400;color:var(--soft)}
+.box{width:22px;height:22px;border:2px solid var(--line);border-radius:5px;display:grid;place-items:center;font-size:14px;font-weight:700}
+.done .box{background:var(--done);border-color:var(--done);color:var(--panel)}
+.prog .box{border-color:var(--act)}
+.prog .box:after{content:"";width:10px;height:10px;border-radius:2px;background:var(--act)}
+.sev{font-size:.8125rem;font-weight:700;border:1.5px solid currentColor;border-radius:4px;padding:1px 7px;white-space:nowrap;display:inline-block}
+.critical{color:var(--critical)}.high{color:var(--high)}.medium{color:var(--medium)}.low{color:var(--low)}.info{color:var(--info)}
+.chip{font-size:.8125rem;border-radius:4px;padding:2px 7px;background:var(--code);border:1px solid var(--line);white-space:nowrap}
+.chip.ai{color:var(--ai);background:var(--ai-bg);border-color:transparent}
+.chip.ok{color:var(--done);background:var(--done-bg);border-color:transparent}
+.tagset{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+.note{background:var(--warn-bg);border-radius:8px;padding:14px 18px;margin:0 0 20px}
+.note ul{margin:6px 0 0;padding-left:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:20px 22px;margin-bottom:24px}
+.card h2{font-size:1.1875rem;margin-bottom:8px}
+.card.aibox{background:var(--ai-bg);border-color:transparent}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.9375rem}
+th,td{text-align:left;padding:8px 12px 8px 0;border-top:1px solid var(--line);vertical-align:top}
+th{border-top:0;color:var(--soft);font-weight:600}
+td.w{overflow-wrap:anywhere;min-width:180px}
+.shade{position:fixed;inset:0;background:var(--shade);opacity:0;pointer-events:none;transition:opacity .18s;z-index:5}
+.shade.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(720px,100%);background:var(--panel);z-index:6;transform:translateX(102%);visibility:hidden;transition:transform .2s,visibility .2s;display:flex;flex-direction:column}
+.drawer.on{transform:none;visibility:visible}
+.dh{padding:18px 24px 14px;border-bottom:1px solid var(--line)}
+.dh .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.dh .top .sp{flex:1}
+.dh h2{font-size:1.3125rem;overflow-wrap:anywhere}
+.db{overflow-y:auto;padding:6px 24px 40px;flex:1}
+.db section{padding:18px 0 4px}
+.db h3{font-size:1rem;margin-bottom:6px}
+.db p{margin:0 0 8px;max-width:68ch;overflow-wrap:anywhere}
+.db ol,.db ul{margin:0;padding-left:22px}
+.db li{margin-bottom:7px;overflow-wrap:anywhere}
+.locs{list-style:none;padding:0!important}
+.locs li{border:1px solid var(--line);border-radius:6px;padding:10px 12px;display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px}
+.locs input{width:18px;height:18px;margin:3px 0 0}
+.locs pre{margin:6px 0 0;padding:8px 10px;background:var(--code);border-radius:4px;white-space:pre-wrap;overflow-wrap:anywhere}
+.aisec{background:var(--ai-bg);border-radius:8px;padding:14px 16px!important;margin-top:16px}
+.aisec h3{color:var(--ai)}
+.stat{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+textarea{width:100%;min-height:76px;resize:vertical}
+.err{color:var(--critical);margin:6px 0 0}
+.icon{border:1px solid var(--line);background:none;border-radius:6px;min-width:38px;height:36px;padding:0 10px}
+dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 20px;margin:0}
+dt{color:var(--soft)}dd{margin:0;overflow-wrap:anywhere}
+.empty{padding:22px;color:var(--soft)}
+[hidden]{display:none!important}
+@media (max-width:860px){.cols{grid-template-columns:minmax(0,1fr);gap:20px}.guide{position:static}.wrap{padding-left:16px;padding-right:16px}.row{grid-template-columns:28px minmax(0,1fr)}.row .tagset{grid-column:2;justify-content:flex-start}.dh,.db{padding-left:16px;padding-right:16px}dl{grid-template-columns:minmax(0,1fr);gap:0}dd{margin-bottom:10px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{.guide,.tools,nav,.shade,.drawer{display:none!important}.cols{display:block}section[data-view]{display:block!important}body{background:#fff}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1 id="title"></h1><p class="meta" id="meta"></p><p class="verdict" id="verdict"></p>
+<nav role="tablist" aria-label="Report sections">
+<button role="tab" data-tab="plan" aria-selected="true">Work plan</button>
+<button role="tab" data-tab="cover" aria-selected="false">What was checked</button>
+<button role="tab" data-tab="proof" aria-selected="false">Evidence</button>
+</nav></div></header>
+<main class="wrap">
+<section data-view="plan" class="cols">
+<aside class="guide" aria-label="Progress"><h2 style="font-size:1.0625rem">Progress</h2><div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Findings dealt with"><i></i></div><span class="small" id="ptext"></span><ol id="stages"></ol>
+<button class="btn go" id="next">Open the next finding</button><button class="btn" id="save">Save progress to a file</button><button class="btn" id="load">Load saved progress</button><input type="file" id="file" accept=".json,application/json" hidden><p class="small" id="msg" role="status"></p></aside>
+<div><div id="top"></div><div class="tools"><input id="q" type="search" placeholder="Search findings, files or IDs" aria-label="Search findings"><select id="fa" aria-label="Area"></select><select id="fs" aria-label="Status"><option value="">Any status</option><option value="open">Open</option><option value="prog">In progress</option><option value="fixed">Fixed</option><option value="accept">Risk accepted</option></select></div><div id="list"></div></div>
+</section>
+<section data-view="cover" hidden id="cover"></section>
+<section data-view="proof" hidden id="proof"></section>
+</main>
+<div class="shade" id="shade"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dt"></aside>
+<noscript><p class="wrap">This report needs JavaScript. Nothing is loaded from the internet.</p></noscript>
+<script>
+// a page that fails must say so, because a blank security report looks like a clean one
+window.addEventListener("error", () => { document.getElementById("verdict").textContent = "This report page failed to load, so it shows nothing. That is a fault in the report, not a clean result. The evidence file still holds the findings."; });
+</script>
+<script>
+"use strict";
+const DATA = /*__DATA__*/null;
+const ev = DATA.evidence;
+for (const k of ['findings', 'checks', 'tools']) ev[k] = ev[k] || [];
+const notes = DATA.notes || null, cmp = DATA.comparison || null;
+const $ = s => document.querySelector(s);
+// Everything from the scan is inserted as text, never as HTML, because the scanned project is untrusted.
+function el(tag, attrs, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') n.className = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kids.flat(9)) if (k != null && k !== false) n.append(k);
+  return n;
+}
+const link = s => /^https:\/\//.test(s.url) ? el('a', { href: s.url, target: '_blank', rel: 'noopener noreferrer' }, s.title) : s.title;
+const plural = (n, a, b) => n + ' ' + (n === 1 ? a : b || a + 's');
+const when = s => { const d = new Date(s); return isNaN(d) ? s : d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }); };
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const AREAS = { secrets: 'Secrets', files: 'Files and permissions', code: 'Code', dependencies: 'Dependencies', containers: 'Container files', runtime: 'Running containers', ci: 'CI workflows', 'ai-config': 'AI agent settings', host: 'Host, ports and services', web: 'Web and network', active: 'Active web test', audit: 'Scanner suppressions', review: 'AI review' };
+const STAGES = [
+  ['critical', 'Stop what is exposed now', 'Do these first, secrets before anything else. Rotate a leaked credential before you delete it, because deleting it does not stop it working.'],
+  ['high', 'Close the likely ways in', 'Each needs only one common condition, such as a reachable port or a user-supplied value, to become a real break-in.'],
+  ['medium', 'Strengthen the defences', 'These make an attack that has already started easier. Many are one-line changes.'],
+  ['low', 'Tidy up', 'Hygiene. Batch these together.'],
+  ['info', 'Read and acknowledge', 'Facts to know about. Nothing here counts as a flaw.']];
+const RANK = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
+const ORDER = ['secrets', 'web', 'active', 'runtime', 'host', 'containers', 'ci', 'code', 'review', 'dependencies', 'ai-config', 'files', 'audit'];
+const ann = {};
+for (const a of (notes && notes.annotations) || []) (ann[a.finding] = ann[a.finding] || []).push(a);
+const items = ev.findings.map(f => ({ ...f, kind: 'engine' }));
+for (const m of (notes && notes.manual_findings) || []) items.push({ kind: 'review', id: m.id, area: 'review', title: m.title, severity: m.severity, severity_note: 'Rated by the AI reviewer, not by the engine.', confidence: 'needs confirming', detected_by: ['AI review'], method: m.how, why: m.why, fix: m.fix, verify: m.verify, sources: m.sources || [], locations: [{ id: m.id + '-1', where: m.file, line: m.line, excerpt: m.quote, detail: 'The engine confirmed that this text is in the file. It did not judge the conclusion.' }] });
+items.sort((a, b) => RANK[a.severity] - RANK[b.severity] || ORDER.indexOf(a.area) - ORDER.indexOf(b.area) || (a.id < b.id ? -1 : 1));
+const byId = Object.fromEntries(items.map(f => [f.id, f]));
+
+// ---- saved progress: a convenience for this browser, never part of the evidence ----
+const KEY = 'psaudit:' + ev.options.path + ':' + ev.hostname;
+let state = {};
+function clean(o) {
+  const out = {};
+  for (const f of items) {
+    const s = o && o[f.id];
+    if (!s || typeof s !== 'object') continue;
+    out[f.id] = { status: ['open', 'prog', 'fixed', 'accept'].includes(s.status) ? s.status : 'open', note: String(s.note || '').slice(0, 5000), locs: Array.isArray(s.locs) ? s.locs.filter(x => f.locations.some(l => l.id === x)) : [], seal: s.seal === DATA.seal ? s.seal : '' };
+    // "Fixed" from an earlier scan cannot stand if this scan still finds it
+    if (out[f.id].status === 'fixed' && !out[f.id].seal) { out[f.id].status = 'open'; out[f.id].back = true; out[f.id].locs = []; }
+  }
+  return out;
+}
+try { state = clean(JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { state = {}; }
+const get = id => state[id] || { status: 'open', note: '', locs: [] };
+function put(id, ch) { state[id] = { ...get(id), ...ch, seal: DATA.seal }; try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { } draw(); }
+const isDone = f => ['fixed', 'accept'].includes(get(f.id).status);
+for (const f of items) for (const k of ['locations', 'fix', 'sources', 'detected_by']) f[k] = f[k] || [];
+const LABEL = { open: 'Open', prog: 'In progress', fixed: 'Fixed', accept: 'Risk accepted' };
+
+// ---- header ----
+document.title = 'Security audit: ' + DATA.project;
+$('#title').textContent = 'Security audit: ' + DATA.project;
+$('#meta').textContent = 'Scanned ' + when(ev.finished_at) + ' on ' + ev.hostname + (ev.git_commit ? ', commit ' + ev.git_commit.slice(0, 10) + (ev.git_dirty ? ' with uncommitted changes' : '') : '') + '. ' + plural(ev.files_read, 'text file') + ' read.';
+const unchecked = ev.checks.filter(c => c.status === 'skipped' || c.status === 'error').length;
+
+function verdict() {
+  const n = s => items.filter(f => f.severity === s && !isDone(f)).length;
+  const bits = STAGES.slice(0, 4).map(s => s[0]).filter(s => n(s)).map(s => n(s) + ' ' + s);
+  const v = $('#verdict'); v.textContent = '';
+  v.append(bits.length ? 'Open: ' + bits.join(', ') + '. ' : items.some(f => f.severity !== 'info') ? 'Every finding has been dealt with. Scan again to prove it. ' : 'The checks that ran found no flaws. ');
+  if (unchecked) v.append(el('a', { href: '#', onclick: e => { e.preventDefault(); tab('cover'); } }, plural(unchecked, 'check') + ' did not run'), ', so this is not the whole picture.');
+}
+
+function topNotes() {
+  const t = $('#top');
+  if (ev.warnings && ev.warnings.length) t.append(el('div', { class: 'note' }, el('strong', {}, 'Read this first'), el('ul', {}, ev.warnings.map(w => el('li', {}, w)))));
+  if (cmp) {
+    const fx = cmp.items.filter(x => x.outcome === 'fixed'), nr = cmp.items.filter(x => x.outcome !== 'fixed');
+    t.append(el('div', { class: 'card' }, el('h2', {}, 'Since the scan of ' + when(cmp.when)),
+      el('p', {}, plural(fx.length, 'finding') + ' confirmed fixed by scanning again, ' + cmp.new_ids.length + ' new, ' + nr.length + ' could not be retested.'),
+      cmp.items.length ? el('div', { class: 'scroll' }, el('table', {}, el('tbody', {}, cmp.items.map(x => el('tr', {}, el('td', {}, el('span', { class: 'chip' + (x.outcome === 'fixed' ? ' ok' : '') }, x.outcome === 'fixed' ? 'Confirmed fixed' : 'Not retested')), el('td', {}, x.title), el('td', { class: 'w small' }, x.reason)))))) : null));
+  }
+  if (notes && notes.summary) t.append(el('div', { class: 'card aibox' }, el('h2', {}, 'Reviewer\'s summary'), notes.summary.split(/\n\n+/).map(p => el('p', { style: 'margin:0 0 8px;max-width:70ch' }, p)), el('span', { class: 'small' }, 'Written by ' + (notes.reviewer || 'an AI reviewer') + '. The counts and severities in this report come from the engine, except for items marked "AI review".')));
+}
+
+// ---- list ----
+function row(f) {
+  const s = get(f.id), a = ann[f.id];
+  const l = f.locations;
+  const where = l.length ? l[0].where + (l[0].line ? ':' + l[0].line : '') + (l.length > 1 ? ' and ' + (l.length - 1) + ' more' : '') : '';
+  return el('button', { class: 'row' + (isDone(f) ? ' done' : s.status === 'prog' ? ' prog' : ''), 'data-id': f.id, onclick: () => open(f.id) },
+    el('span', { class: 'box', 'aria-hidden': 'true' }, isDone(f) ? '✓' : ''),
+    el('span', {}, el('span', { class: 't' }, f.title), el('span', { class: 's' }, where)),
+    el('span', { class: 'tagset' }, cmp && cmp.new_ids.includes(f.id) ? el('span', { class: 'chip' }, 'New') : null, s.back ? el('span', { class: 'chip' }, 'Still found') : null, f.kind === 'review' ? el('span', { class: 'chip ai' }, 'AI review') : null, a && a.some(x => x.assessment === 'likely-false-positive') ? el('span', { class: 'chip ai' }, 'May be a false alarm') : null, s.status !== 'open' ? el('span', { class: 'chip' }, LABEL[s.status]) : null, el('span', { class: 'sev ' + f.severity }, cap(f.severity))));
+}
+function shown() {
+  const q = $('#q').value.trim().toLowerCase(), a = $('#fa').value, s = $('#fs').value;
+  return items.filter(f => (!a || f.area === a) && (!s || get(f.id).status === s) && (!q || (f.id + ' ' + f.title + ' ' + f.why + ' ' + f.locations.map(l => l.where + ' ' + (l.excerpt || '') + ' ' + (l.detail || '')).join(' ')).toLowerCase().includes(q)));
+}
+function draw() {
+  verdict();
+  const list = $('#list'), vis = shown(); list.textContent = '';
+  for (const [sev, name, why] of STAGES) {
+    const fs = vis.filter(f => f.severity === sev);
+    if (fs.length) list.append(el('section', { class: 'stage', id: 'stage-' + sev }, el('h2', { style: 'font-size:1.25rem' }, name), el('p', {}, why), el('div', { class: 'rows' }, fs.map(row))));
+  }
+  if (!vis.length) list.append(el('div', { class: 'rows empty' }, items.length ? 'No finding matches these filters.' : 'The checks that ran found nothing. See "What was checked" for what did not run.'));
+  const real = items.filter(f => f.severity !== 'info'), d = real.filter(isDone).length, pc = real.length ? Math.round(100 * d / real.length) : 100;
+  $('.bar i').style.width = pc + '%'; $('.bar').setAttribute('aria-valuenow', pc);
+  $('#ptext').textContent = d + ' of ' + plural(real.length, 'finding') + ' dealt with';
+  const ol = $('#stages'); ol.textContent = ''; let now = false, k = 0;
+  for (const [sev, name] of STAGES) {
+    const fs = items.filter(f => f.severity === sev); if (!fs.length) continue;
+    k++; const n = fs.filter(isDone).length, dn = n === fs.length, cur = !dn && !now; if (cur) now = true;
+    ol.append(el('li', { class: dn ? 'stage-done' : cur ? 'stage-now' : '' }, el('span', { class: 'dot' }, dn ? '✓' : String(k)), el('button', { onclick: () => { for (const i of ['#q', '#fa', '#fs']) $(i).value = ''; draw(); $('#stage-' + sev).scrollIntoView({ behavior: 'smooth' }); } }, name), el('small', {}, n + ' of ' + fs.length + ' ' + sev)));
+  }
+  ol.append(el('li', { class: !now ? 'stage-now' : '' }, el('span', { class: 'dot' }, String(k + 1)), el('strong', {}, 'Scan again to prove it'), el('small', {}, 'Ticking a box here records your work. Only a new scan compared with this one confirms a fix.')));
+  $('#next').disabled = !items.some(f => !isDone(f));
+}
+const areas = [...new Set(items.map(f => f.area))];
+$('#fa').append(el('option', { value: '' }, 'All areas'), ...areas.map(a => el('option', { value: a }, AREAS[a] || a)));
+for (const i of ['#q', '#fa', '#fs']) $(i).addEventListener('input', draw);
+
+// ---- drawer ----
+let cur = null, back = null;
+const sect = (h, ...k) => el('section', {}, el('h3', {}, h), k);
+function ticket(f) {
+  const s = [f.title, '', 'Severity: ' + cap(f.severity) + (f.cwe ? ' (CWE-' + f.cwe + ')' : ''), 'Reference: ' + f.id, '', 'Found in:'];
+  for (const l of f.locations) s.push('- ' + l.where + (l.line ? ':' + l.line : '') + (l.detail ? '. ' + l.detail : ''));
+  s.push('', 'Why it matters:', f.why, '', 'Fix:'); f.fix.forEach((x, i) => s.push((i + 1) + '. ' + x));
+  s.push('', 'Check the fix: ' + f.verify, '', 'Sources:'); f.sources.forEach(x => s.push('- ' + x.title + ': ' + x.url));
+  return s.join('\n');
+}
+async function copy(text, b) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+    const t = el('textarea', {}); t.value = text; $('#drawer').append(t); t.select(); try { ok = document.execCommand('copy'); } catch (x) { } t.remove();
+  }
+  const was = b.textContent; b.textContent = ok ? 'Copied' : 'Could not copy'; setTimeout(() => b.textContent = was, 1600);
+}
+function open(id, keep) {
+  const f = byId[id]; if (!f) return;
+  if (!cur) back = document.activeElement;
+  cur = id; const d = $('#drawer'), s = get(id), top = keep ? d.querySelector('.db').scrollTop : 0;
+  d.textContent = '';
+  const v = shown().includes(f) ? shown() : items, i = v.indexOf(f);
+  const err = el('p', { class: 'err', hidden: true, role: 'alert' }, 'Say why you accept this risk, then choose "Risk accepted" again.');
+  const note = el('textarea', { 'aria-label': 'Your notes', placeholder: 'Ticket number, who agreed, what was changed', onchange: e => put(id, { note: e.target.value }) }); note.value = s.note;
+  const st = el('select', { class: 'st', 'aria-label': 'Status', onchange: e => {
+    if (e.target.value === 'accept' && !note.value.trim()) { e.target.value = get(id).status; err.hidden = false; note.focus(); return; }
+    put(id, { status: e.target.value, note: note.value, back: false }); err.hidden = true;
+  } }, Object.entries(LABEL).map(([k, t]) => el('option', { value: k }, t))); st.value = s.status;
+  const cp = el('button', { class: 'btn', onclick: () => copy(ticket(f), cp) }, 'Copy as ticket text');
+  d.append(el('div', { class: 'dh' },
+    el('div', { class: 'top' }, el('span', { class: 'sev ' + f.severity }, cap(f.severity)), el('span', { class: 'chip' }, AREAS[f.area] || f.area), f.kind === 'review' ? el('span', { class: 'chip ai' }, 'AI review') : null, el('span', { class: 'sp' }),
+      el('button', { class: 'icon', 'aria-label': 'Previous finding', disabled: i <= 0, onclick: () => open(v[i - 1].id) }, '‹'), el('button', { class: 'icon', 'aria-label': 'Next finding', disabled: i >= v.length - 1, onclick: () => open(v[i + 1].id) }, '›'), el('button', { class: 'icon', id: 'x', onclick: shut }, 'Close')),
+    el('h2', { id: 'dt' }, f.title), el('div', { class: 'stat' }, st, cp, el('span', { class: 'small mono' }, f.id))));
+  const b = el('div', { class: 'db' });
+  if (s.back) b.append(el('div', { class: 'note', style: 'margin-top:16px' }, 'You marked this fixed after an earlier scan, and this scan still finds it.'));
+  b.append(sect('Why it matters', el('p', {}, f.why), f.severity_note ? el('p', { class: 'small' }, f.severity_note) : null));
+  b.append(sect('How it was found', el('p', {}, f.method), el('p', { class: 'small' }, 'Found by ' + f.detected_by.join(' and ') + '. Confidence: ' + f.confidence + '.')));
+  b.append(sect(f.locations.length === 1 ? 'Where' : 'Where (' + f.locations.length + ' places)', el('ul', { class: 'locs' }, f.locations.map(l => el('li', {},
+    el('input', { type: 'checkbox', 'aria-label': 'Done: ' + l.where, checked: s.locs.includes(l.id), onchange: e => { const x = new Set(get(id).locs); e.target.checked ? x.add(l.id) : x.delete(l.id); const all = x.size === f.locations.length, c = get(id).status; put(id, { locs: [...x], status: all && c !== 'accept' ? 'fixed' : c === 'fixed' || c === 'open' && x.size ? (x.size ? 'prog' : 'open') : c }); st.value = get(id).status; } }),
+    el('div', {}, el('span', { class: 'mono' }, l.where + (l.line ? ':' + l.line : '')), l.test_path ? el('span', { class: 'small' }, ' (test or example path)') : null, l.excerpt ? el('pre', {}, l.excerpt) : null, l.detail ? el('div', { class: 'small', style: 'margin-top:4px' }, l.detail) : null, (l.refs || []).length ? el('div', { class: 'small' }, l.refs.map(u => el('div', {}, link({ title: u, url: u })))) : null))))));
+  b.append(sect('How to fix it', el('ol', {}, f.fix.map(x => el('li', {}, x)))));
+  b.append(sect('How to check the fix', el('p', {}, f.verify)));
+  const AN = { confirmed: 'Looks real', 'likely-false-positive': 'May be a false alarm', 'needs-human': 'Needs a person to decide', context: 'Context for this project' };
+  for (const a of ann[id] || []) b.append(el('section', { class: 'aisec' }, el('h3', {}, 'AI reviewer: ' + AN[a.assessment]), el('p', {}, a.text), a.fix && a.fix.length ? el('ol', {}, a.fix.map(x => el('li', {}, x))) : null, a.sources && a.sources.length ? el('ul', {}, a.sources.map(x => el('li', {}, link(x)))) : null, el('p', { class: 'small' }, 'This is an opinion. It does not change the severity or remove the finding.')));
+  b.append(sect('Sources', el('ul', {}, f.sources.map(x => el('li', {}, link(x))))));
+  b.append(sect('Your notes', note, err));
+  d.append(b); d.classList.add('on'); $('#shade').classList.add('on'); b.scrollTop = top;
+  document.body.style.overflow = 'hidden'; $('#x').focus({ preventScroll: true });
+}
+function shut() { $('#drawer').classList.remove('on'); $('#shade').classList.remove('on'); document.body.style.overflow = ''; const id = cur; cur = null; const r = [...document.querySelectorAll('.row')].find(x => x.dataset.id === id); (r || back || document.body).focus(); }
+$('#shade').addEventListener('click', shut);
+document.addEventListener('keydown', e => {
+  if (!cur) return;
+  if (e.key === 'Escape') shut();
+  if (e.key === 'Tab') { const f = [...$('#drawer').querySelectorAll('button:not([disabled]),select,input,textarea,a[href]')], a = document.activeElement; if (e.shiftKey && a === f[0]) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0].focus(); } }
+});
+$('#next').addEventListener('click', () => { const f = items.find(x => !isDone(x)); if (f) open(f.id); });
+$('#save').addEventListener('click', () => { const u = URL.createObjectURL(new Blob([JSON.stringify({ project: DATA.project, seal: DATA.seal, saved: new Date().toISOString(), progress: state }, null, 1)], { type: 'application/json' })); const a = el('a', { href: u, download: 'audit-progress.json' }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); });
+$('#load').addEventListener('click', () => $('#file').click());
+$('#file').addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; try { const o = JSON.parse(await f.text()); if (!o.progress) throw 0; state = clean(o.progress); try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (x) { } draw(); $('#msg').textContent = 'Progress loaded.' + (o.seal !== DATA.seal ? ' It came from a different scan, so items marked fixed that are still found were reopened.' : ''); } catch (x) { $('#msg').textContent = 'That file is not a saved progress file.'; } e.target.value = ''; });
+
+// ---- coverage ----
+(function () {
+  const c = $('#cover'), S = { fail: 'Found something', pass: 'Passed', 'not-applicable': 'Nothing to check', skipped: 'Did not run', error: 'Failed to run' };
+  const gaps = ev.checks.filter(x => x.status === 'skipped' || x.status === 'error'), by = {};
+  for (const g of gaps) (by[g.reason] = by[g.reason] || []).push(g);
+  if (gaps.length) c.append(el('div', { class: 'note' }, el('strong', {}, plural(gaps.length, 'check') + ' did not run'), el('ul', {}, Object.entries(by).map(([r, g]) => el('li', {}, r + ' ', el('span', { class: 'small' }, '(' + g.map(x => x.title).join('; ') + ')'))))));
+  if (notes && notes.gaps && notes.gaps.length) c.append(el('div', { class: 'card aibox' }, el('h2', {}, 'Gaps the reviewer noted'), el('ul', {}, notes.gaps.map(g => el('li', {}, g)))));
+  c.append(el('div', { class: 'card' }, el('h2', {}, 'What no automated scan can tell you'), el('ul', {}, ['Whether each user can reach only their own data. That needs someone who knows the rules of the application.', 'Whether business steps can be abused in an order nobody expected.', 'How cloud accounts, DNS, email, identity providers and backups are set up, unless their files are in this project.', 'Whether a matched line of code can really be reached by an attacker. Code patterns are leads, and each drawer states its confidence.', 'Flaws nobody has published yet.'].map(x => el('li', {}, x)))));
+  c.append(el('div', { class: 'card' }, el('h2', {}, 'Outside scanners'), el('div', { class: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ['Scanner', 'Version', 'Result', 'Detail'].map(h => el('th', {}, h)))), el('tbody', {}, ev.tools.map(t => el('tr', {}, el('td', {}, t.name), el('td', {}, t.version || ''), el('td', {}, { ran: 'Ran', skipped: 'Did not run', error: 'Failed' }[t.status]), el('td', { class: 'w small' }, t.status === 'ran' ? plural(t.results, 'result') + '. ' : '', t.reason || '', t.command ? el('div', { class: 'mono' }, t.command) : null)))))))); 
+  const ga = [...new Set(ev.checks.map(x => x.area))];
+  c.append(el('div', { class: 'card' }, el('h2', {}, 'Every check'), el('div', { class: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ['Check', 'Result', 'Examined', 'ID'].map(h => el('th', {}, h)))), ga.map(a => el('tbody', {}, el('tr', {}, el('th', { colspan: 4, style: 'padding-top:18px;color:var(--ink)' }, AREAS[a] || a)), ev.checks.filter(x => x.area === a).map(x => el('tr', {}, el('td', {}, x.title, x.reason && x.status !== 'not-applicable' ? el('div', { class: 'small' }, x.reason) : null), el('td', {}, S[x.status]), el('td', {}, x.examined ? String(x.examined) : ''), el('td', { class: 'mono small' }, x.rule)))))))));
+  const sk = (ev.skipped_dirs || []).concat(ev.skipped_files || []);
+  if (sk.length) c.append(el('div', { class: 'card' }, el('h2', {}, 'Folders and files not searched'), el('ul', {}, sk.slice(0, 300).map(x => el('li', { class: 'mono' }, x))), sk.length > 300 ? el('p', {}, 'And ' + (sk.length - 300) + ' more, listed in the evidence file.') : null));
+})();
+
+// ---- evidence ----
+(function () {
+  const p = $('#proof'), o = ev.options;
+  const kv = r => el('dl', {}, r.filter(x => x[1]).map(([k, v]) => [el('dt', {}, k), el('dd', {}, v)]));
+  p.append(el('div', { class: 'card' }, el('h2', {}, 'How far to trust this report'),
+    el('p', { style: 'max-width:70ch' }, 'A compiled program collected the evidence, set every severity from a fixed table, and wrote this page. The AI that ran it cannot change a result without breaking the seal. The seal shows careless or casual edits. It is not a signature: someone with the source code could make a new one.'),
+    el('p', { style: 'max-width:70ch' }, 'The strongest check is to run it again. "psaudit verify --rescan" repeats the scan and lists any finding that differs.'),
+    kv([['Seal', el('code', {}, DATA.seal)], ['Engine', 'psaudit ' + ev.engine_version], ['Engine SHA-256', el('code', {}, ev.engine_sha256)], ['Rules SHA-256', el('code', {}, ev.rules_sha256)], ['Project files SHA-256', el('code', {}, ev.tree_sha256)]])));
+  p.append(el('div', { class: 'card' }, el('h2', {}, 'What was scanned'), kv([['Folder', o.path], ['Machine', ev.hostname + ', ' + ev.platform + (ev.in_container ? ', inside a container' : '')], ['Ran as root', ev.run_as_root ? 'Yes' : 'No'], ['Started', when(ev.started_at)], ['Finished', when(ev.finished_at)], ['Git commit', ev.git_commit ? ev.git_commit + (ev.git_dirty ? ' (uncommitted changes present)' : '') : 'Not a git repository'], ['Files', ev.files_seen + ' seen, ' + ev.files_read + ' read as text'], ['Web addresses', (o.urls || []).join(', ')], ['Port check hosts', (o.net_hosts || []).join(', ')], ['Images', (o.images || []).join(', ')], ['Excluded', (o.exclude || []).join(', ')], ['Active tests', (ev.active_targets || []).join('; ')]])));
+  p.append(el('div', { class: 'card' }, el('h2', {}, 'How severity is decided'), el('table', {}, el('tbody', {}, [['critical', 'Can be used now with no special access, or exposes a credential that looks live.'], ['high', 'Likely to lead to a break-in given one common condition.'], ['medium', 'Weakens a defence an attacker would otherwise have to beat.'], ['low', 'Hygiene, or information that helps an attacker.'], ['info', 'A fact to know, not a flaw.']].map(([s, t]) => el('tr', {}, el('td', {}, el('span', { class: 'sev ' + s }, cap(s))), el('td', {}, t))))), el('p', { class: 'small' }, 'Results from Trivy, OSV-Scanner, Semgrep and ZAP keep the rating those tools give, and the drawer says so. Findings that appear only in test or example folders drop one step.')));
+})();
+function tab(t) { document.querySelectorAll('[data-view]').forEach(v => v.hidden = v.dataset.view !== t); document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t)); window.scrollTo(0, 0); }
+document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => tab(b.dataset.tab)));
+topNotes(); draw();
+</script>
+</body>
+</html>

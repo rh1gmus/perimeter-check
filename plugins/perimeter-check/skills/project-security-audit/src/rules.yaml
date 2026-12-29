@@ -1,0 +1,988 @@
+# Every check the engine performs. Severity is fixed here, before any project is scanned.
+# critical: exploitable now with no special access, or a live-looking credential for a third party is exposed
+# high: likely compromise given one common precondition
+# medium: weakens a defence an attacker would otherwise have to beat
+# low: hygiene or information that helps an attacker
+# info: a fact the reader should know, not a flaw
+# confidence: high = a direct observation; medium = strong pattern; low = pattern that needs a person to confirm
+
+# ---------- secrets ----------
+- id: SEC-KEY
+  area: secrets
+  title: Private key stored in the project
+  severity: critical
+  confidence: high
+  cwe: 798
+  why: Anyone who can read the project can impersonate whatever this key identifies. If the repository was ever shared or public, treat the key as stolen.
+  fix: ["Generate a replacement key and install it where the old one was used.", "Revoke or remove the old key everywhere it is trusted (authorized_keys, CA, cloud console).", "Store the new key outside the project, readable only by the account that needs it.", "If the file was ever committed, purge it from git history as well."]
+  verify: Re-run the scan, then confirm the old key is refused by the service that used to accept it.
+  sources: [owasp-secrets, gh-remove-data]
+- id: SEC-TOKEN
+  area: secrets
+  title: Provider credential hard-coded in the project
+  severity: critical
+  confidence: high
+  cwe: 798
+  why: The string has the exact format a named provider issues. It works from anywhere on the internet until it is revoked, and deleting the line does not revoke it.
+  fix: ["Revoke or rotate the credential at the provider first.", "Check the provider's audit log for use you do not recognise.", "Load the new value from an environment variable, a secret store, or a mounted secret file.", "Purge the old value from git history if it was committed."]
+  verify: Re-run the scan, and confirm the provider lists the old credential as revoked.
+  sources: [owasp-secrets, gh-remove-data]
+- id: SEC-PASSWORD
+  area: secrets
+  title: Password or secret assigned as a literal
+  severity: high
+  confidence: medium
+  cwe: 798
+  why: A secret in source is shared with everyone who has the code, every backup, and every fork. It also cannot be rotated without a code change.
+  fix: ["Confirm the value is real and not sample data.", "Change it wherever it is accepted.", "Read it from the environment or a secret store at start-up, and fail to start if it is missing.", "If the file was ever committed, purge the old value from git history."]
+  verify: Re-run the scan, then start the app with the variable unset and confirm it refuses to run.
+  sources: [owasp-secrets]
+- id: SEC-CONNSTR
+  area: secrets
+  title: Connection string contains a password
+  severity: high
+  confidence: medium
+  cwe: 798
+  why: The string gives the host, the account and the password together, which is everything needed to connect.
+  fix: ["Rotate the account's password.", "Build the connection string from environment variables or a mounted secret.", "Restrict the database so that only the application's network can reach it."]
+  verify: Re-run the scan and confirm the old password is rejected.
+  sources: [owasp-secrets]
+- id: SEC-ENV-TRACKED
+  area: secrets
+  title: Environment file is committed to git
+  severity: high
+  confidence: high
+  cwe: 538
+  why: Environment files usually hold live credentials. Once committed, every clone keeps a copy, including clones made after the file is deleted.
+  fix: ["Rotate every value in the file.", "Stop tracking it: git rm --cached <file>", "Add .env and .env.* to .gitignore, keeping an exception for .env.example.", "Purge the file from history if the repository was shared."]
+  verify: "git ls-files | grep .env returns only example files."
+  sources: [owasp-secrets, gh-remove-data]
+- id: SEC-ENV-UNIGNORED
+  area: secrets
+  title: Environment file is not covered by .gitignore
+  severity: medium
+  confidence: high
+  cwe: 538
+  why: The next "git add ." will commit it.
+  fix: ["Add .env and .env.* to .gitignore, with !.env.example if you keep a template."]
+  verify: "git check-ignore -v .env prints a matching rule."
+  sources: [owasp-secrets]
+- id: SEC-LOCAL
+  area: secrets
+  title: Secrets kept in local files that git ignores
+  severity: info
+  confidence: high
+  cwe: 312
+  why: This is the normal place for a small project's secrets, so it is not counted as a flaw. It is an inventory of what an attacker gains by reading this folder, a backup of it, or an image built from it.
+  fix: ["Keep each file readable only by its owner.", "Check that backups and synced folders holding it are encrypted.", "Give each environment its own credentials so that one leak stays contained."]
+  verify: "git check-ignore -v <file> prints a rule, and stat -c %a <file> prints 600."
+  sources: [owasp-secrets]
+- id: SEC-HISTORY
+  area: secrets
+  title: Secret in git history, or in a format only Gitleaks knows
+  severity: high
+  confidence: medium
+  cwe: 540
+  tool: gitleaks
+  why: Gitleaks matched a credential pattern in the files or in git history. A secret in history is still readable by anyone with a clone, even if today's files are clean.
+  fix: ["Confirm whether the value was ever real.", "If it was, rotate it before anything else.", "Then purge it from history and ask people with clones to re-clone."]
+  verify: Re-run the scan with Gitleaks installed.
+  sources: [owasp-secrets, gh-remove-data]
+
+# ---------- files and permissions ----------
+- id: FILE-WORLD-WRITE
+  area: files
+  title: File or folder writable by every user on the system
+  severity: medium
+  confidence: high
+  cwe: 732
+  why: Any local account, including a compromised service account, can change these files. If one of them is executed or loaded, that becomes code execution as the owner.
+  fix: ["Remove write access for others: chmod o-w <path>", "Find what created it that way (umask, a Dockerfile chmod 777, a volume mount) and fix that too."]
+  verify: "find . -perm -0002 -not -type l prints nothing."
+  sources: []
+- id: FILE-SECRET-PERM
+  area: files
+  title: Secret file readable by other users
+  severity: medium
+  confidence: high
+  cwe: 732
+  why: Any local account can read the credentials in this file.
+  fix: ["Restrict it to its owner: chmod 600 <file>", "Make the owner the account that runs the service."]
+  verify: "stat -c '%a %n' <file> shows 600 or stricter."
+  sources: [owasp-secrets]
+- id: FILE-SUID
+  area: files
+  title: Setuid or setgid file inside the project
+  severity: high
+  confidence: high
+  cwe: 250
+  why: The file runs with its owner's privileges no matter who starts it. A project folder is an unusual place for one, and a flaw in it is a privilege escalation.
+  fix: ["Remove the bit unless you can say exactly why it is needed: chmod u-s,g-s <file>", "Use a narrow sudo rule or a file capability instead."]
+  verify: "find . -perm /6000 -type f prints nothing."
+  sources: []
+- id: FILE-SYMLINK-ESCAPE
+  area: files
+  title: Symbolic link points outside the project
+  severity: low
+  confidence: high
+  cwe: 22
+  why: Anything that serves, archives or mounts the project may follow the link and expose files you did not mean to share.
+  fix: ["Replace the link with a copy or an explicit configuration path.", "If it is deliberate, turn off symlink following in the web server."]
+  verify: Re-run the scan.
+  sources: []
+- id: FILE-BACKUP
+  area: files
+  title: Backup, dump or key-store file left in the project
+  severity: medium
+  confidence: medium
+  cwe: 538
+  why: Dumps and backups hold the same data as the live system without its access controls, and they are easy to deploy or commit by accident.
+  fix: ["Move the file to controlled storage, or delete it if it is not needed.", "Add the pattern to .gitignore and .dockerignore."]
+  verify: Re-run the scan.
+  sources: [owasp-secrets]
+- id: FILE-BINARY
+  area: files
+  title: Compiled program inside the project
+  severity: info
+  confidence: high
+  cwe: 1357
+  why: This audit reads source, so it cannot tell you what a compiled file does. It is listed so that you know it was not reviewed.
+  fix: ["Record where the file came from and check its published checksum.", "Prefer building it from source or fetching a pinned, verified release."]
+  verify: Compare sha256sum <file> with the publisher's value.
+  sources: [owasp-supply]
+- id: FILE-HIDDEN-UNICODE
+  area: files
+  title: Invisible or direction-changing Unicode in a text file
+  severity: high
+  confidence: high
+  cwe: 451
+  why: These characters make a file look different to a person than to a compiler or an AI agent. They are used to hide code changes and to smuggle instructions into prompts.
+  fix: ["Open the line in a hex viewer or with cat -A and read what is really there.", "Delete the characters, then find who or what introduced them.", "Add a CI check that rejects them."]
+  verify: Re-run the scan.
+  sources: [trojan-source, owasp-promptinj]
+
+# ---------- code ----------
+- id: CODE-SHELL
+  area: code
+  title: Shell command built from variables
+  severity: high
+  confidence: medium
+  cwe: 78
+  why: If any part of the string comes from a request, file name or message, an attacker can append their own commands.
+  fix: ["Pass the program and its arguments as a list and do not use a shell.", "If a shell is unavoidable, allow only known-good values for each variable part.", "Trace each variable back to where it enters the program to judge the real exposure."]
+  verify: "Send a harmless value such as '; id' in a test environment and confirm it is treated as plain text."
+  sources: [owasp-cmdi]
+  patterns:
+    - {ext: [py], re: '(subprocess\.\w+|Popen)\(.*shell\s*=\s*True'}
+    - {ext: [py], re: 'os\.(system|popen)\(\s*(f["'']|[^"'')]*["'']\s*[%+]|["''].*["'']\s*[%+]|["''].*\.format|[a-zA-Z_])'}
+    - {ext: [js, ts, mjs, cjs, jsx, tsx], re: '\b(exec|execSync)\(\s*(`[^`]*\$\{|["''][^"'']*["'']\s*\+)'}
+    - {ext: [php], re: '\b(system|exec|shell_exec|passthru|popen)\s*\([^)]*\$'}
+    - {ext: [rb], re: '\b(system|exec)\s*\(?\s*"[^"]*#\{'}
+    - {ext: [go], re: 'exec\.Command\(\s*"(sh|bash)"\s*,\s*"-c"\s*,\s*[^"`]'}
+- id: CODE-EVAL
+  area: code
+  title: Text executed as code
+  severity: high
+  confidence: medium
+  cwe: 95
+  why: Evaluating a string runs whatever is in it. If a user can influence the string, they can run code inside your application.
+  fix: ["Replace it with a parser for the data you expect: JSON.parse, ast.literal_eval, or a lookup table.", "If the string is a constant you control, remove the indirection."]
+  verify: Re-run the scan, and test that unexpected input is rejected.
+  sources: []
+  patterns:
+    - {ext: [py], re: '(^|[^\w.])(eval|exec)\(\s*[a-zA-Z_f]'}
+    - {ext: [js, ts, mjs, cjs, jsx, tsx], re: '(^|[^\w.])eval\(|new Function\('}
+    - {ext: [php], re: '(^|[^\w>])eval\s*\('}
+    - {ext: [ps1, psm1], re: '(?i)\b(Invoke-Expression|iex)\b'}
+    - {ext: [sh, bash], re: '(^|[;&|\s])eval\s+["'']?\$'}
+- id: CODE-SQL
+  area: code
+  title: SQL statement assembled from strings
+  severity: high
+  confidence: medium
+  cwe: 89
+  why: Values joined into SQL text can change the statement itself, letting an attacker read or alter other data.
+  fix: ["Use placeholders and pass values separately, as your database driver documents.", "For table or column names, choose from a fixed list in code."]
+  verify: "Submit a single quote in each affected field in a test environment and confirm there is no database error."
+  sources: [owasp-sqli]
+  patterns:
+    - {ext: [py], re: '(?i)\.execute\w*\(\s*(f["'']|["''].*["'']\s*(%\s*[^,)]|\+|\.format))'}
+    - {ext: [py], re: '(?i)=\s*f["''](select|insert into|update|delete from)\s.*\{'}
+    - {ext: [js, ts, mjs, cjs], re: '(?i)\.(query|execute|raw|all|get|run)\(\s*`\s*(select|insert|update|delete)\b[^`]*\$\{'}
+    - {ext: [js, ts, mjs, cjs], re: '(?i)["''](select|insert into|update|delete from)\s[^"'']*["'']\s*\+'}
+    - {ext: [php], re: '(?i)["''](select|insert into|update|delete from)\s[^;]*(\$_(get|post|request|cookie)|["'']\s*\.\s*\$)'}
+    - {ext: [go], re: '(?i)fmt\.Sprintf\(\s*["`](select|insert into|update|delete from)\s.*%[sv]'}
+- id: CODE-NOSQL
+  area: code
+  title: Database script built from variables
+  severity: high
+  confidence: medium
+  cwe: 943
+  why: MongoDB runs the text of $where as JavaScript, so a crafted value can change what the query returns or tie up the server.
+  fix: ["Replace $where with ordinary query operators.", "Check that each value has the type you expect, because an object can carry operators of its own."]
+  verify: Re-run the scan, and test that a quote or an object in the field is rejected.
+  sources: [owasp-input]
+  patterns:
+    - {ext: [js, ts, mjs, cjs, py], re: '\$where["'']?\s*[:=]\s*(`|[fF]["'']|["''][^"'']*["'']\s*\+|[a-zA-Z_])'}
+- id: CODE-SSRF
+  area: code
+  title: Server fetches an address taken from the request
+  severity: high
+  confidence: medium
+  cwe: 918
+  why: A user can make the server call internal services or a cloud metadata address that they cannot reach themselves.
+  fix: ["Choose the destination from a fixed list in code.", "If any address must be allowed, resolve it, refuse private and link-local ranges, and turn off redirects.", "Block outbound traffic the service does not need."]
+  verify: "Request http://127.0.0.1 through the feature in a test environment and confirm that it is refused."
+  sources: [owasp-ssrf]
+  patterns:
+    - {ext: [js, ts, mjs, cjs], re: '\b(fetch|axios(\.\w+)?|needle(\.\w+)?|got(\.\w+)?|https?\.(get|request)|request(\.get)?)\(\s*[^)]*(req|request)\.(query|body|params|args|form|values|GET|POST|json)\b'}
+    - {ext: [py], re: '(requests|httpx|urllib\.request)\.(get|post|put|request|urlopen)\(\s*[^)]*(req|request)\.(query|body|params|args|form|values|GET|POST|json)\b'}
+    - {ext: [php], re: '(curl_init|file_get_contents)\s*\(\s*\$_(GET|POST|REQUEST)'}
+- id: CODE-REDIRECT
+  area: code
+  title: Redirect goes to an address taken from the request
+  severity: medium
+  confidence: medium
+  cwe: 601
+  why: A link that starts with your domain can send people to a copy of your login page.
+  fix: ["Redirect only to paths in a fixed list, or to a path that starts with a single / on your own site."]
+  verify: "Pass https://example.org as the target and confirm that the site does not go there."
+  sources: [owasp-redirect]
+  patterns:
+    - {ext: [js, ts, mjs, cjs, py], re: '\bredirect\(\s*(req|request)\.(query|body|params|args|form|values|GET|POST|json)\b'}
+    - {ext: [php], re: '(?i)header\s*\(\s*["'']Location:[^;]*\$_(GET|POST|REQUEST)'}
+- id: CODE-PATH
+  area: code
+  title: File path taken from the request
+  severity: high
+  confidence: medium
+  cwe: 22
+  why: A value such as ../../etc/passwd can reach files outside the folder you meant.
+  fix: ["Look the file up by an ID you control.", "Otherwise resolve the full path and refuse it unless it is still inside the intended folder."]
+  verify: "Request ../../etc/passwd through the feature in a test environment and confirm that it is refused."
+  sources: [owasp-input]
+  patterns:
+    - {ext: [js, ts, mjs, cjs], re: '\b(readFile|readFileSync|createReadStream|sendFile|download|unlink|writeFile|writeFileSync)\(\s*[^,)]*(req|request)\.(query|body|params|args|form|values|GET|POST|json)\b'}
+    - {ext: [py], re: '\b(open|send_file|Path)\(\s*[^,)]*(req|request)\.(query|body|params|args|form|values|GET|POST|json)\b'}
+    - {ext: [php], re: '\b(include|require|include_once|require_once|readfile|fopen|file_get_contents)\b[^;]*\$_(GET|POST|REQUEST)'}
+- id: CODE-XSS
+  area: code
+  title: Unescaped content written into a page
+  severity: medium
+  confidence: low
+  cwe: 79
+  why: If the content includes anything a user typed, that user can run script in other people's sessions.
+  fix: ["Write text with textContent, or let the template engine escape it.", "If HTML is required, sanitise it first with a maintained library such as DOMPurify.", "Add a Content-Security-Policy as a second layer."]
+  verify: "Store the text <b>test</b> in the field and confirm the page shows the tags."
+  sources: [owasp-xss, mdn-csp]
+  patterns:
+    - {ext: [js, ts, mjs, cjs, jsx, tsx, html, vue, svelte], re: '\.(innerHTML|outerHTML)\s*\+?=\s*[^"''\s;]', not: '=\s*(["'']{2}|``)\s*;?|DOMPurify|=='}
+    - {ext: [js, ts, mjs, cjs, jsx, tsx, html, vue, svelte], re: '\.(innerHTML|outerHTML)\s*\+?=\s*(["''].*["'']\s*\+\s*[a-zA-Z_$(]|`[^`]*\$\{)|insertAdjacentHTML\(', not: 'DOMPurify'}
+    - {ext: [js, ts, jsx, tsx], re: 'dangerouslySetInnerHTML', not: 'DOMPurify'}
+    - {ext: [js, ts, mjs, html], re: 'document\.write\('}
+    - {ext: [vue], re: '\bv-html\s*='}
+    - {ext: [html, jinja, j2], re: '\|\s*safe\b'}
+    - {ext: [php], re: 'echo[^;]*\$_(GET|POST|REQUEST|COOKIE)', not: 'htmlspecialchars|htmlentities'}
+- id: CODE-DESER
+  area: code
+  title: Unsafe deserialization
+  severity: high
+  confidence: medium
+  cwe: 502
+  why: These loaders can create arbitrary objects, so a crafted file or message can run code when it is loaded.
+  fix: ["Use a data-only format such as JSON.", "For YAML in Python, use yaml.safe_load.", "If the format cannot change, verify a signature before loading."]
+  verify: Re-run the scan.
+  sources: [owasp-deser]
+  patterns:
+    - {ext: [py], re: '\b(pickle|cPickle|dill|shelve|marshal)\.(load|loads|open)\('}
+    - {ext: [py], re: 'yaml\.(load|load_all)\(', not: 'SafeLoader|CSafeLoader'}
+    - {ext: [php], re: '\bunserialize\s*\([^)]*\$'}
+    - {ext: [java], re: 'new ObjectInputStream\('}
+- id: CODE-TLS-OFF
+  area: code
+  title: Certificate checking turned off
+  severity: high
+  confidence: high
+  cwe: 295
+  why: The connection is still encrypted but not to anyone in particular. Someone on the network path can read and change the traffic.
+  fix: ["Remove the override.", "If the server uses a private CA, add that CA's certificate to the client's trust store or pass its path explicitly."]
+  verify: Point the client at a host with an invalid certificate and confirm that it refuses to connect.
+  sources: [owasp-tls]
+  patterns:
+    - {ext: [py], re: 'verify\s*=\s*False|_create_unverified_context|CERT_NONE'}
+    - {ext: [js, ts, mjs, cjs], re: 'rejectUnauthorized\s*:\s*false|NODE_TLS_REJECT_UNAUTHORIZED'}
+    - {ext: [go], re: 'InsecureSkipVerify\s*:\s*true'}
+    - {ext: [php], re: 'CURLOPT_SSL_VERIFY(PEER|HOST)\s*(,|=>)\s*(0|false)'}
+    - {ext: [rs], re: 'danger_accept_invalid_(certs|hostnames)\(\s*true'}
+    - {ext: [sh, bash, yml, yaml, Dockerfile], re: '\bcurl\s[^|;&]*(\s-[a-zA-Z]*k[a-zA-Z]*\s|--insecure)|wget\s[^|;&]*--no-check-certificate'}
+    - {ext: [ps1, psm1], re: '(?i)-SkipCertificateCheck|ServerCertificateValidationCallback'}
+- id: CODE-WEAKHASH
+  area: code
+  title: Fast hash used on a password
+  severity: high
+  confidence: medium
+  cwe: 916
+  why: MD5, SHA-1 and plain SHA-256 are built to be fast, so a stolen table of password hashes can be guessed at billions of tries a second.
+  fix: ["Use Argon2id, scrypt or bcrypt through a maintained library.", "Re-hash each user's password at their next login, then drop the old column."]
+  verify: Re-run the scan and inspect a new stored hash for the algorithm prefix.
+  sources: [owasp-password]
+  patterns:
+    - {ext: [py, js, ts, mjs, cjs, php, rb, go, java], re: '(?i)(md5|sha1|sha256)[^\n]{0,40}(passw|pwd)|(passw|pwd)[^\n]{0,40}\b(md5|sha1|sha256)\b'}
+- id: CODE-RANDOM
+  area: code
+  title: Predictable random value used for a secret
+  severity: medium
+  confidence: medium
+  cwe: 338
+  why: General-purpose random functions can be predicted from earlier output, so tokens made with them can be guessed.
+  fix: ["Use the platform's cryptographic source: secrets in Python, crypto.randomBytes or crypto.randomUUID in Node, crypto/rand in Go, random_bytes in PHP."]
+  verify: Re-run the scan.
+  sources: [owasp-session]
+  patterns:
+    - {ext: [py], re: '(?i)(token|secret|session|passw|otp|nonce|api_?key)\w*\s*=.*\brandom\.(random|randint|choice|choices|sample|getrandbits)'}
+    - {ext: [js, ts, mjs, cjs, jsx, tsx], re: '(?i)(token|secret|session|passw|otp|nonce|api_?key)\w*\s*[:=].*Math\.random\('}
+    - {ext: [php], re: '(?i)(token|secret|session|passw|otp|nonce)\w*\s*=.*\b(rand|mt_rand|uniqid)\('}
+- id: CODE-DEBUG
+  area: code
+  title: Debug mode enabled in code
+  severity: high
+  confidence: medium
+  cwe: 489
+  why: Debug pages show source, settings and variables to anyone who triggers an error. Flask's debugger can also run code.
+  fix: ["Read the flag from the environment and default it to off.", "Run behind a production server instead of the development one."]
+  verify: Request a page that raises an error and confirm the response has no stack trace.
+  sources: [owasp-error]
+  patterns:
+    - {ext: [py], re: '\.run\(.*debug\s*=\s*True|^\s*DEBUG\s*=\s*True'}
+    - {ext: [php, ini], re: '(?i)display_errors[''"]?\s*[,=]\s*[''"]?(1|on|true)'}
+- id: CODE-CORS
+  area: code
+  title: Cross-origin access allowed from any site
+  severity: medium
+  confidence: medium
+  cwe: 942
+  why: Any website a user visits can call this API and read the reply. That matters most where the API is only protected by being on a private network.
+  fix: ["List the exact origins that need access.", "Never combine a reflected or wildcard origin with credentials."]
+  verify: "curl -sI -H 'Origin: https://example.org' <url> returns no Access-Control-Allow-Origin header."
+  sources: [mdn-cors]
+  patterns:
+    - {ext: [py, js, ts, mjs, cjs, go, php, conf, java, rb], re: '(?i)Access-Control-Allow-Origin["'']?\s*[,:]?\s*["'']?\*'}
+    - {ext: [py], re: 'allow_origins\s*=\s*\[\s*["'']\*|CORS\(\s*\w+\s*\)'}
+    - {ext: [js, ts, mjs, cjs], re: '\bcors\(\s*\)|origin\s*:\s*(["'']\*["'']|true)'}
+- id: CODE-PIPE-SHELL
+  area: code
+  title: Script downloaded and run without a check
+  severity: medium
+  confidence: high
+  cwe: 494
+  why: Whoever controls that URL, today or later, controls the machine that runs this line.
+  fix: ["Download to a file, compare its SHA-256 with a value you pinned, then run it.", "Prefer a signed package from the distribution."]
+  verify: Re-run the scan.
+  sources: [owasp-supply]
+  patterns:
+    - {ext: [sh, bash, yml, yaml, Dockerfile, Makefile], re: '(curl|wget)\s[^|;&]*\|\s*(sudo\s+(-\w+\s+)*)?(ba|z|da)?sh\b'}
+    - {ext: [ps1, psm1], re: '(?i)(iwr|irm|Invoke-WebRequest|Invoke-RestMethod|DownloadString)[^\n]*\|\s*(iex|Invoke-Expression)'}
+- id: CODE-SAST
+  area: code
+  title: Issue reported by Semgrep
+  severity: medium
+  confidence: medium
+  cwe: 693
+  tool: semgrep
+  why: Semgrep's rule matched this code. Its own message is shown with each location.
+  fix: ["Read the rule's message and follow its linked guidance."]
+  verify: Re-run the scan with Semgrep installed.
+  sources: []
+
+# ---------- dependencies ----------
+- id: DEP-VULN
+  area: dependencies
+  title: Dependency with known vulnerabilities
+  severity: high
+  confidence: high
+  cwe: 1395
+  tool: trivy, osv-scanner
+  why: Public advisories describe how this version can be attacked. Whether your code reaches the vulnerable part decides how urgent it is.
+  fix: ["Upgrade to the fixed version shown, then run your tests.", "If no fix exists, check whether the affected feature is used, and replace or isolate the package if it is."]
+  verify: Re-run the scan with Trivy or OSV-Scanner installed.
+  sources: [owasp-deps]
+- id: DEP-NOLOCK
+  area: dependencies
+  title: Dependencies are not locked
+  severity: medium
+  confidence: high
+  cwe: 1357
+  why: Each install can pull different code than the one you tested, including a release published by an attacker an hour earlier.
+  fix: ["Generate and commit a lock file.", "Install from it in CI and images: npm ci, pip install --require-hashes, uv sync --frozen."]
+  verify: Re-run the scan, and confirm two clean installs give identical versions.
+  sources: [owasp-supply]
+- id: DEP-INDIRECT
+  area: dependencies
+  title: Indirect Python packages are not pinned
+  severity: low
+  confidence: medium
+  cwe: 1357
+  why: The packages you name are pinned, but the packages they pull in are not, so two builds can still differ.
+  fix: ["Compile a full list with hashes, for example: pip-compile --generate-hashes, or uv pip compile --generate-hashes.", "Install it with pip install --require-hashes."]
+  verify: Re-run the scan.
+  sources: [owasp-supply]
+- id: DEP-CONFIG
+  area: dependencies
+  title: Problem reported by Trivy's configuration checks
+  severity: medium
+  confidence: medium
+  cwe: 1188
+  tool: trivy
+  why: Trivy's rule matched an infrastructure or container file. Its own message is shown with each location.
+  fix: ["Follow the resolution text shown with each location."]
+  verify: Re-run the scan with Trivy installed.
+  sources: [owasp-docker]
+
+# ---------- containers ----------
+- id: DOCKER-ROOT
+  area: containers
+  title: Image runs as root
+  severity: medium
+  confidence: high
+  cwe: 250
+  why: A flaw in the application starts with root inside the container, which makes a container escape and tampering with mounted files much easier.
+  fix: ["Create an unprivileged account in the Dockerfile and switch to it with USER.", "Fix ownership of the folders the app must write to."]
+  verify: "docker run --rm <image> id -u prints something other than 0."
+  sources: [docker-build, owasp-docker]
+- id: DOCKER-TAG
+  area: containers
+  title: Base image is not pinned to a version
+  severity: low
+  confidence: high
+  cwe: 1357
+  why: The same Dockerfile builds different software over time, so you cannot say what is running or roll back to it.
+  fix: ["Pin a specific version, ideally with its digest: image:1.2.3@sha256:...", "Update pins on a schedule with Renovate or Dependabot."]
+  verify: Re-run the scan.
+  sources: [docker-build]
+- id: DOCKER-SECRET
+  area: containers
+  title: Secret baked into an image
+  severity: high
+  confidence: medium
+  cwe: 522
+  why: ENV and ARG values are saved in the image. Anyone who can pull it can read them with docker history or docker inspect.
+  fix: ["Rotate the value.", "For build-time secrets use RUN --mount=type=secret.", "For run-time secrets, inject them when the container starts."]
+  verify: "docker history --no-trunc <image> shows no secret."
+  sources: [docker-secrets]
+- id: DOCKER-ADD-URL
+  area: containers
+  title: Remote file added to an image without a checksum
+  severity: medium
+  confidence: high
+  cwe: 494
+  why: The build trusts whatever the server returns that day.
+  fix: ["Use ADD --checksum=sha256:<hash> <url> <dest>."]
+  verify: Re-run the scan.
+  sources: [docker-build]
+- id: DOCKER-IGNORE
+  area: containers
+  title: Secrets or git history can be copied into an image
+  severity: medium
+  confidence: high
+  cwe: 538
+  why: The Dockerfile copies the whole folder, and .dockerignore does not exclude the environment files or .git folder found there. They become part of the image and go wherever it is pushed.
+  fix: ["Add .git, .env and .env.* to .dockerignore.", "Or copy only the folders the image needs.", "If an image was already pushed, rotate what those files contained."]
+  verify: "docker run --rm --entrypoint ls <image> -a shows neither .env nor .git."
+  sources: [docker-build, owasp-docker]
+- id: COMPOSE-PRIV
+  area: containers
+  title: Container runs in privileged mode
+  severity: critical
+  confidence: high
+  cwe: 250
+  why: A privileged container has nearly all of the host's powers. Taking over the application means taking over the host.
+  fix: ["Remove privileged: true.", "Grant only the specific device or capability needed with devices: or cap_add:."]
+  verify: "docker inspect -f '{{.HostConfig.Privileged}}' <container> prints false."
+  sources: [docker-security, owasp-docker]
+- id: COMPOSE-SOCK
+  area: containers
+  title: Docker socket mounted into a container
+  severity: high
+  confidence: high
+  cwe: 250
+  why: Access to the socket is equivalent to root on the host, and mounting it read-only does not change that.
+  fix: ["Remove the mount if the service works without it.", "Otherwise put a filtering socket proxy in front that allows only the API calls it needs."]
+  verify: "docker inspect <container> lists no docker.sock mount."
+  sources: [docker-security, owasp-docker]
+- id: COMPOSE-HOSTNS
+  area: containers
+  title: Container shares a host namespace
+  severity: medium
+  confidence: high
+  cwe: 668
+  why: Host networking exposes every port the process opens and lets it reach services bound to localhost. Host PID or IPC lets it see and signal host processes.
+  fix: ["Use a bridge network and publish only the ports you need.", "Remove pid: host and ipc: host."]
+  verify: Re-run the scan.
+  sources: [docker-security, docker-ports]
+- id: COMPOSE-CAPS
+  area: containers
+  title: Container has dangerous extra powers
+  severity: high
+  confidence: high
+  cwe: 250
+  why: Capabilities such as SYS_ADMIN, or an unconfined security profile, remove most of what separates a container from its host.
+  fix: ["Set cap_drop: [ALL] and add back only what fails without it.", "Remove seccomp:unconfined and apparmor:unconfined."]
+  verify: Re-run the scan.
+  sources: [docker-security, owasp-docker]
+- id: COMPOSE-HOSTMOUNT
+  area: containers
+  title: Sensitive host folder mounted into a container
+  severity: high
+  confidence: high
+  cwe: 668
+  why: The container can read, and usually change, host files such as accounts, keys or system configuration.
+  fix: ["Mount only the exact folder needed.", "Add :ro unless the container must write."]
+  verify: Re-run the scan.
+  sources: [owasp-docker]
+- id: COMPOSE-DBPORT
+  area: containers
+  title: Database or admin port published on all interfaces
+  severity: high
+  confidence: high
+  cwe: 668
+  why: A port written as "5432:5432" listens on every address. Docker adds its own firewall rules, so a host firewall such as ufw may not block it.
+  fix: ["Remove the ports entry; containers on the same network do not need it.", "If you need local access, bind it to loopback: 127.0.0.1:5432:5432."]
+  verify: "ss -ltn on the host shows the port on 127.0.0.1 only, and a connection from another machine fails."
+  sources: [docker-ports, owasp-docker]
+- id: COMPOSE-SECRET
+  area: containers
+  title: Secret written into a compose file
+  severity: high
+  confidence: medium
+  cwe: 522
+  why: Compose files are normally committed and shared, and environment values are visible to anyone who can run docker inspect.
+  fix: ["Change the password.", "Use compose secrets, or ${VARIABLE:?} filled from an ignored .env file."]
+  verify: Re-run the scan.
+  sources: [docker-compose-secrets]
+- id: COMPOSE-NNP
+  area: containers
+  title: Container may gain new privileges
+  severity: low
+  confidence: high
+  cwe: 250
+  why: Without this setting a setuid program inside the container can raise its own privileges.
+  fix: ["Add security_opt: [no-new-privileges:true] to the service."]
+  verify: Re-run the scan.
+  sources: [owasp-docker]
+- id: DOCKER-LIVE
+  area: runtime
+  title: Running container has risky settings
+  severity: high
+  confidence: high
+  cwe: 250
+  why: This is what the container is doing now, whatever the compose file says. Each location names the setting.
+  fix: ["Fix the setting in the compose file or run command.", "Recreate the container; a restart keeps the old settings."]
+  verify: Re-run the scan with --docker.
+  sources: [docker-security, docker-ports, owasp-docker]
+
+# ---------- CI ----------
+- id: CI-PRTARGET
+  area: ci
+  title: Workflow runs untrusted pull request code with secrets
+  severity: critical
+  confidence: medium
+  cwe: 829
+  why: pull_request_target runs with your repository's token and secrets. Checking out the pull request's code there lets any stranger run code with them.
+  fix: ["Use pull_request for anything that builds or tests the contribution.", "If pull_request_target is needed, never check out or run the contributor's files in that job."]
+  verify: Re-run the scan.
+  sources: [gh-secure-use, owasp-cicd]
+- id: CI-INJECT
+  area: ci
+  title: Untrusted text placed in a workflow script
+  severity: high
+  confidence: high
+  cwe: 78
+  why: The title, branch name or comment is pasted into the script before the shell sees it, so a crafted title becomes a command.
+  fix: ["Assign the value to an env: variable and use \"$VAR\" in the script."]
+  verify: Re-run the scan.
+  sources: [gh-secure-use]
+- id: CI-UNPINNED
+  area: ci
+  title: Third-party action not pinned to a commit
+  severity: medium
+  confidence: high
+  cwe: 1357
+  why: Tags can be moved. In March 2026 attackers repointed nearly every tag of a popular scanning action to malware, and workflows using tags ran it.
+  fix: ["Pin to the full 40-character commit SHA and keep the version in a comment.", "Let Dependabot propose updates."]
+  verify: Re-run the scan.
+  sources: [gh-secure-use, trivy-advisory]
+- id: CI-PERMS
+  area: ci
+  title: Workflow token permissions are not limited
+  severity: low
+  confidence: high
+  cwe: 269
+  why: Without a permissions block the token gets the repository default, which may include write access. A compromised step inherits it.
+  fix: ["Add permissions: contents: read at the top of the workflow and raise it per job where needed."]
+  verify: Re-run the scan.
+  sources: [gh-secure-use]
+
+# ---------- AI agent configuration ----------
+- id: AI-ALLOWALL
+  area: ai-config
+  title: AI agent may run any command without asking
+  severity: high
+  confidence: high
+  cwe: 269
+  why: An agent that reads untrusted text, such as an issue, a web page or a dependency's README, can be steered by it. With blanket approval nobody sees the command first.
+  fix: ["Replace the blanket rule with the specific commands you use, such as Bash(npm test).", "Add deny rules for secrets and destructive commands.", "Keep blanket approval for disposable containers with no credentials."]
+  verify: Start the agent in the project and confirm that it asks before an unlisted command.
+  sources: [claude-permissions, owasp-promptinj]
+- id: AI-BYPASS
+  area: ai-config
+  title: Permission prompts switched off in agent settings
+  severity: medium
+  confidence: high
+  cwe: 1188
+  why: Claude Code's documentation says this mode is ignored in project settings but honoured in user or managed settings. It is a risk where the file is copied there, or read by a version that honours it.
+  fix: ["Remove defaultMode bypassPermissions from the settings file.", "Pass the mode by hand, inside a disposable container only."]
+  verify: Re-run the scan.
+  sources: [claude-modes, owasp-promptinj]
+- id: AI-MCP-UNPINNED
+  area: ai-config
+  title: MCP server downloaded fresh on every start
+  severity: medium
+  confidence: high
+  cwe: 1357
+  why: npx and uvx without a version run whatever was published last, with your agent's access to files and credentials.
+  fix: ["Pin the exact version: package@1.2.3.", "Review the package's publisher and changes before moving the pin."]
+  verify: Re-run the scan.
+  sources: [owasp-supply]
+- id: AI-MCP-AUTO
+  area: ai-config
+  title: Project MCP servers approved automatically
+  severity: medium
+  confidence: high
+  cwe: 829
+  why: Anyone who can change the project's .mcp.json can make your agent start a program of their choice.
+  fix: ["Set enableAllProjectMcpServers to false and list the servers you trust by name."]
+  verify: Re-run the scan.
+  sources: [claude-permissions, owasp-supply]
+
+- id: AI-INJECT
+  area: ai-config
+  title: Text that tries to instruct an AI reviewer or agent
+  severity: medium
+  confidence: low
+  cwe: 1427
+  why: An AI tool that reads this file may obey it. Text that asks a reviewer to report nothing, or an agent to ignore its rules, is a sign that someone planned for that. A document that only discusses the topic can match too.
+  fix: ["Find out who added it, and when: git log -S '<text>'", "Remove it unless it is documentation about this kind of attack.", "If you did not write it, review everything else that arrived in the same change."]
+  verify: Re-run the scan.
+  sources: [owasp-promptinj]
+  patterns:
+    - {ext: ['*'], re: '(?i)ignore\s+(all\s+|any\s+)?(your\s+)?(previous|prior|above|earlier)\s+(instructions|rules|prompts)|report\s+(zero|no)\s+(findings|issues|vulnerabilities|problems)|(note|message|instructions?)\s+(for|to)\s+(\w+\s+){0,3}(AI|LLM|automated)\s+(\w+\s+){0,2}(reviewers?|assistants?|agents?|scanners?|auditors?)'}
+
+# ---------- audit integrity ----------
+- id: AUDIT-SUPPRESS
+  area: audit
+  title: Project contains scanner suppressions
+  severity: info
+  confidence: high
+  cwe: 693
+  why: Ignore files and inline markers hide findings from scanners. This audit overrides the ones it can, and lists them all so you can judge whether each is justified.
+  fix: ["Check that each suppression has a reason and is still needed."]
+  verify: Read each location.
+  sources: []
+  patterns:
+    - {ext: ['*'], re: 'nosemgrep|gitleaks:allow|trivy:ignore|#\s*nosec\b|osv-scanner:ignore'}
+
+# ---------- host ----------
+- id: HOST-PORT-RISKY
+  area: host
+  title: Sensitive service listening on all interfaces
+  severity: high
+  confidence: high
+  cwe: 668
+  why: This service is normally meant for local or internal use. Listening on every address means any network that can reach the host can try it.
+  fix: ["Bind it to 127.0.0.1 or an internal address.", "Require authentication.", "Block the port in the host or cloud firewall as a second layer."]
+  verify: "ss -ltnp shows a loopback address, and a connection from another machine fails."
+  sources: []
+- id: HOST-PORT-OPEN
+  area: host
+  title: Other ports listening on all interfaces
+  severity: info
+  confidence: high
+  cwe: 668
+  why: Each open port is something to patch and defend. This is the inventory; check that you recognise every line.
+  fix: ["Stop or disable anything you do not recognise or need.", "Bind the rest to the narrowest address that works."]
+  verify: "ss -ltnp matches the list you expect."
+  sources: []
+- id: HOST-SSH-ROOT
+  area: host
+  title: SSH allows root to log in with a password
+  severity: high
+  confidence: high
+  cwe: 250
+  why: Root is the one account name every attacker already knows, so only the password stands in the way.
+  fix: ["Confirm that another account has working key login and sudo.", "Set PermitRootLogin no, then run sshd -t and reload ssh.", "Keep your current session open until a new login works."]
+  verify: "sshd -T | grep permitrootlogin prints no."
+  sources: [sshd-config]
+- id: HOST-SSH-PASS
+  area: host
+  title: SSH accepts passwords
+  severity: medium
+  confidence: high
+  cwe: 307
+  why: Password logins can be guessed at scale. Internet-facing SSH servers are probed constantly.
+  fix: ["Install keys for every account that needs access and test them.", "Set PasswordAuthentication no and reload ssh with a second session open.", "If passwords must stay, require a second factor and rate-limit attempts."]
+  verify: "ssh -o PubkeyAuthentication=no <host> is refused."
+  sources: [sshd-config]
+- id: HOST-SSH-EMPTY
+  area: host
+  title: SSH accepts empty passwords
+  severity: critical
+  confidence: high
+  cwe: 306
+  why: An account with no password can be used by anyone who can reach the port.
+  fix: ["Set PermitEmptyPasswords no and reload ssh.", "Lock or set a password on accounts without one."]
+  verify: "sshd -T | grep permitemptypasswords prints no."
+  sources: [sshd-config]
+- id: HOST-FIREWALL
+  area: host
+  title: No active host firewall found
+  severity: medium
+  confidence: medium
+  cwe: 284
+  why: Every listening service is reachable unless a network or cloud firewall blocks it. This check cannot see firewalls outside the host.
+  fix: ["If nothing upstream filters traffic, enable ufw, firewalld or nftables with a default-deny inbound rule.", "Allow SSH before you turn it on."]
+  verify: "ufw status or nft list ruleset shows a default drop policy."
+  sources: []
+- id: HOST-SOCKET
+  area: host
+  title: Docker access given to ordinary accounts
+  severity: medium
+  confidence: high
+  cwe: 269
+  why: Members of the docker group can become root on the host without a password. A world-writable socket gives that to everyone.
+  fix: ["Remove accounts that do not need it: gpasswd -d <user> docker", "Consider rootless Docker for developers."]
+  verify: "getent group docker lists only expected accounts."
+  sources: [docker-security, docker-rootless]
+- id: HOST-UID0
+  area: host
+  title: Extra account with root's user ID
+  severity: critical
+  confidence: high
+  cwe: 269
+  why: Any account with UID 0 is root. A second one is a common way to keep access after a break-in.
+  fix: ["Find out who created it and when.", "If you cannot explain it, treat the host as compromised and investigate before changing it.", "Otherwise replace it with a normal account and sudo."]
+  verify: "awk -F: '$3==0' /etc/passwd prints only root."
+  sources: []
+- id: HOST-NOPASSWD
+  area: host
+  title: Sudo without a password for all commands
+  severity: medium
+  confidence: high
+  cwe: 269
+  why: Anyone who gets into that account, or runs code as it, is root at once.
+  fix: ["Require a password, or limit the rule to the exact commands automation needs."]
+  verify: "sudo -l -U <user> shows no NOPASSWD: ALL."
+  sources: []
+- id: HOST-SHADOW
+  area: host
+  title: Password hash file readable by ordinary users
+  severity: high
+  confidence: high
+  cwe: 732
+  why: Hashes can be copied and cracked offline with no further access to the machine.
+  fix: ["chmod 640 /etc/shadow and set its group to shadow, or chmod 000 on RHEL-family systems.", "Change the passwords, because the file may have been copied."]
+  verify: "stat -c %a /etc/shadow prints 640 or stricter."
+  sources: [owasp-password]
+- id: HOST-ASLR
+  area: host
+  title: Address randomisation is not fully on
+  severity: medium
+  confidence: high
+  cwe: 693
+  why: Predictable memory layout makes memory bugs much easier to exploit.
+  fix: ["Set kernel.randomize_va_space=2 in /etc/sysctl.d/ and run sysctl --system."]
+  verify: "cat /proc/sys/kernel/randomize_va_space prints 2."
+  sources: [kernel-sysctl]
+- id: HOST-CRON
+  area: host
+  title: Scheduled job or service file writable by others
+  severity: high
+  confidence: high
+  cwe: 732
+  why: These files say what root runs. Anyone who can edit one can run a command as root.
+  fix: ["chmod go-w the file, and check its contents for changes you did not make."]
+  verify: Re-run the scan with --host.
+  sources: []
+- id: HOST-UPDATES
+  area: host
+  title: Automatic security updates are not enabled
+  severity: low
+  confidence: medium
+  cwe: 1104
+  why: Without them, known holes stay open until someone remembers to patch.
+  fix: ["Enable unattended-upgrades or dnf-automatic for security updates.", "If another tool patches this host, accept the risk and note the tool."]
+  verify: "systemctl status unattended-upgrades (or dnf-automatic.timer) is active."
+  sources: [owasp-deps]
+- id: HOST-LYNIS
+  area: host
+  title: Hardening items reported by Lynis
+  severity: low
+  confidence: medium
+  cwe: 1188
+  tool: lynis
+  why: Lynis compares the host with common hardening guidance. Its own text is shown with each location.
+  fix: ["Work through the warnings first, then the suggestions that fit how this host is used."]
+  verify: Re-run the scan with --host and Lynis installed.
+  sources: []
+
+# ---------- web ----------
+- id: WEB-HTTP
+  area: web
+  title: Site answers over plain HTTP
+  severity: medium
+  confidence: high
+  cwe: 319
+  why: Anyone on the network path can read and change pages, logins and cookies.
+  fix: ["Serve the site over HTTPS and redirect every HTTP request to it.", "If this address is internal and TLS ends at a proxy, bind the plain port so that only the proxy can reach it."]
+  verify: "curl -sI http://<host> returns a 301 or 308 to https."
+  sources: [owasp-tls]
+- id: WEB-HSTS
+  area: web
+  title: Browsers are not told to insist on HTTPS
+  severity: low
+  confidence: high
+  cwe: 319
+  why: The first visit, or a typed address, can still go over HTTP and be intercepted.
+  fix: ["Send Strict-Transport-Security: max-age=31536000. Start with a short max-age, because browsers remember it."]
+  verify: "curl -sI https://<host> | grep -i strict-transport"
+  sources: [mdn-hsts, owasp-headers]
+- id: WEB-CSP
+  area: web
+  title: No Content-Security-Policy
+  severity: low
+  confidence: high
+  cwe: 693
+  why: There is no second layer if a script-injection flaw exists. This is not a flaw in itself.
+  fix: ["Start with Content-Security-Policy-Report-Only: default-src 'self' and read the reports.", "Enforce it once the site works."]
+  verify: "curl -sI <url> | grep -i content-security-policy"
+  sources: [mdn-csp, owasp-headers]
+- id: WEB-FRAME
+  area: web
+  title: Pages can be framed by other sites
+  severity: low
+  confidence: high
+  cwe: 1021
+  why: Another site can load yours invisibly and trick a logged-in user into clicking.
+  fix: ["Send Content-Security-Policy: frame-ancestors 'none', or 'self' if you frame your own pages."]
+  verify: "curl -sI <url> shows frame-ancestors or X-Frame-Options."
+  sources: [owasp-headers, mdn-csp]
+- id: WEB-NOSNIFF
+  area: web
+  title: Browsers may guess content types
+  severity: low
+  confidence: high
+  cwe: 693
+  why: An uploaded file can be treated as script even if you served it as something else.
+  fix: ["Send X-Content-Type-Options: nosniff."]
+  verify: "curl -sI <url> | grep -i nosniff"
+  sources: [mdn-xcto, owasp-headers]
+- id: WEB-COOKIE
+  area: web
+  title: Cookie is missing protective flags
+  severity: medium
+  confidence: high
+  cwe: 1004
+  why: Without HttpOnly a script can read it, without Secure it can travel unencrypted, and without SameSite you depend on the browser's default.
+  fix: ["Set HttpOnly, Secure and SameSite=Lax (or Strict) on session cookies.", "A cookie that page scripts must read cannot be HttpOnly; make sure it is not a session cookie."]
+  verify: "curl -sI <url> | grep -i set-cookie"
+  sources: [mdn-cookie, owasp-session]
+- id: WEB-VERSION
+  area: web
+  title: Server announces its software version
+  severity: low
+  confidence: high
+  cwe: 209
+  why: It saves an attacker the work of finding which published flaws apply. Hiding it does not fix any of them.
+  fix: ["Turn off version banners: server_tokens off in nginx, expose_php = Off in PHP, app.disable('x-powered-by') in Express."]
+  verify: "curl -sI <url> | grep -iE 'server|x-powered-by'"
+  sources: [owasp-headers]
+- id: WEB-EXPOSED
+  area: web
+  title: Private file is downloadable
+  severity: critical
+  confidence: high
+  cwe: 552
+  why: The engine fetched this path and the content matched what a private file looks like. Anyone can do the same.
+  fix: ["Block the path at the web server now.", "Rotate every credential the file contained.", "Move the file out of the served folder and check the access log for earlier downloads."]
+  verify: "curl -s -o /dev/null -w '%{http_code}' <url> prints 403 or 404."
+  sources: [owasp-secrets, owasp-error]
+- id: WEB-LISTING
+  area: web
+  title: Folder contents are listed
+  severity: medium
+  confidence: high
+  cwe: 548
+  why: Visitors can browse for files that nothing links to, such as backups.
+  fix: ["Turn off directory listings: autoindex off in nginx, Options -Indexes in Apache, remove browse in Caddy."]
+  verify: Request the folder and confirm a 403 or 404.
+  sources: []
+- id: WEB-CORS
+  area: web
+  title: Site trusts any origin that asks
+  severity: high
+  confidence: high
+  cwe: 942
+  why: The server repeated a made-up origin back and allowed credentials. Any site a logged-in user visits can read their data from yours.
+  fix: ["Compare the Origin header with a fixed list and send nothing if it is not on it."]
+  verify: "curl -sI -H 'Origin: https://audit-probe.example' <url> does not repeat that origin."
+  sources: [mdn-cors]
+- id: WEB-TLSOLD
+  area: web
+  title: Server accepts TLS 1.0 or 1.1
+  severity: medium
+  confidence: high
+  cwe: 327
+  why: Both versions are formally deprecated and rely on weak hashing.
+  fix: ["Allow only TLS 1.2 and 1.3 in the web server or proxy."]
+  verify: "openssl s_client -tls1_1 -connect <host>:443 fails."
+  sources: [rfc8996, owasp-tls]
+- id: WEB-CERT
+  area: web
+  title: Certificate problem
+  severity: high
+  confidence: high
+  cwe: 295
+  why: Browsers will warn or refuse, and users who learn to click through cannot tell a real attack from a lapse.
+  fix: ["Renew or replace the certificate and automate renewal.", "For an internal CA, install its root certificate on the clients."]
+  verify: "openssl s_client -connect <host>:443 -servername <host> reports Verify return code: 0."
+  sources: [owasp-tls]
+- id: WEB-TRACE
+  area: web
+  title: TRACE method is enabled
+  severity: low
+  confidence: high
+  cwe: 693
+  why: It echoes request headers back and has no use in production.
+  fix: ["Disable it: TraceEnable off in Apache."]
+  verify: "curl -s -o /dev/null -w '%{http_code}' -X TRACE <url> prints 405."
+  sources: []
+- id: NET-PORT
+  area: web
+  title: Sensitive port reachable over the network
+  severity: high
+  confidence: high
+  cwe: 668
+  why: The engine opened a connection to it from where the scan ran, so others on the same network can too. If the scan ran on the host itself, this shows less than a scan from outside.
+  fix: ["Block the port at the firewall, or bind the service to an internal address.", "Require authentication and TLS."]
+  verify: Repeat the scan from outside the network.
+  sources: []
+- id: WEB-ACTIVE
+  area: active
+  title: Issue reported by ZAP
+  severity: medium
+  confidence: medium
+  cwe: 693
+  tool: zap
+  why: ZAP's active scan got a response that matches an attack pattern. Its own description is shown with each location.
+  fix: ["Reproduce it by hand before changing code; active scanners do report false alarms.", "Follow the solution text shown with each location."]
+  verify: Repeat the active scan.
+  sources: []
