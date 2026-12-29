@@ -53,4 +53,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" dist/* -R "$GITHUB_REPOSITORY" --title "$TAG" --notes "Compiled engine and packaged skill. SHA256SUMS lists the engine hashes that the skill accepts."
+        run: |
+          # a release made on the website already exists by the time this runs
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* -R "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" dist/* -R "$GITHUB_REPOSITORY" --title "$TAG" --notes "Compiled engine and packaged skill. SHA256SUMS lists the engine hashes that the skill accepts."
+          fi
